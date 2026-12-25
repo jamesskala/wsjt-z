@@ -26,35 +26,35 @@ jobs:
           path: source
           fetch-depth: 0
           persist-credentials: false
-      - name: Provision MSYS2 MINGW64
+      - name: Provision MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
         id: msys
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: git
       - name: Build V6, check binaries, run policy tests and create artifacts
         env:
           CI_MSYS2_ROOT: ${{ steps.msys.outputs.msys2-location }}
-          CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-ci-work
-          CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-ci-output
+          CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-ucrt64-ci-work
+          CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-ucrt64-ci-output
         run: |
           & "$env:GITHUB_WORKSPACE\source\qa\v6\ci\Invoke-V6-CI.ps1"
       - name: Upload diagnostics even on build failure
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: v6-windows-diagnostics
+          name: v6-windows-ucrt64-diagnostics
           path: |
-            ${{ runner.temp }}/wsjtz-v6-ci-work/build-combined-47141a2-v6-tailfollow.log
-            ${{ runner.temp }}/wsjtz-v6-ci-output/diagnostics/
+            ${{ runner.temp }}/wsjtz-v6-ucrt64-ci-work/build-combined-47141a2-v6-tailfollow.log
+            ${{ runner.temp }}/wsjtz-v6-ucrt64-ci-output/diagnostics/
           if-no-files-found: warn
           retention-days: 14
       - name: Upload successful candidate installer, sources and checksums
         if: success()
         uses: actions/upload-artifact@v7
         with:
-          name: v6-windows-x64-candidate
-          path: ${{ runner.temp }}/wsjtz-v6-ci-output/deliverable/
+          name: v6-windows-ucrt64-x64-candidate
+          path: ${{ runner.temp }}/wsjtz-v6-ucrt64-ci-output/deliverable/
           if-no-files-found: error
           retention-days: 14
