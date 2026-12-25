@@ -45,13 +45,14 @@ foreach ($p in @($changed.Split([char]10) | Where-Object { $_ })) {
  if ($p -notmatch '^(\.github/workflows/|qa/v6/ci/|qa/v6/ci-archive/)') { throw "Pilot cannot build a different application revision: $p" }
 }
 CheckHash $originalBuilder '353607a47a7af4561f6ca46c909e74d64f36a1cf69b5289e941fe3698ea0cbd6'
-CheckHash $builder '46150ca955be580433396a92aa4389081918844e09145db87d5e7fd42bbb4438'
+CheckHash $builder '8ca81f7af057bcf0b1f636bb77590b4740283324a33ea691acab258e3e5839c0'
 CheckHash $harness '7c18a500fb0a0204eeb2cc5bc7563c7d2b5094a63ccf47ea4e3c5665e73e36b3'
 if (-not (Test-Path -LiteralPath $bash -PathType Leaf)) { throw 'MSYS2 action did not provide bash.exe.' }
 @("Workflow commit: $head","V6 contribution baseline: $base","App source merge: $merge",
  "Merge parents: $parents","Runner image: $env:ImageOS $env:ImageVersion",
  "Requested Hamlib revision: 74c1043f0046 (prefix from successful local build)",
  'Toolchain: UCRT64, rolling MSYS2 packages recorded after build; not the local MINGW64 ABI',
+ 'Hamlib: full static build, optional rigctl/rotctl Readline support disabled (CI run 51846590421)',
  'Radio, GUI, PTT, CAT/TCI and decoder runtime remain operator tests; no RF is used here.') |
  Set-Content -LiteralPath (Join-Path $diag 'provenance.txt') -Encoding UTF8
 try {

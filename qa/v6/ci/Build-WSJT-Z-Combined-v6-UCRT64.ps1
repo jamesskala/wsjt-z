@@ -1014,7 +1014,7 @@ echo "Verified combined V6 source, V5 decoder fix, TailFollow and unchanged TCI 
 if [[ "$HAMLIB_REF" == Hamlib-4.7 && "$REBUILD_HAMLIB" != 1 && -s "$HAM_PREFIX/lib/libhamlib.a" && -f "$HAM_PREFIX/lib/pkgconfig/hamlib.pc" && -f "$HAM_PREFIX/.wsjtz-hamlib-source-commit" ]] && grep -q '^74c1043f0046' "$HAM_PREFIX/.wsjtz-hamlib-source-commit"; then
     HAM_NEEDS_BUILD=0
     HAM_COMMIT=$(cat "$HAM_PREFIX/.wsjtz-hamlib-source-commit")
-    HAM_MODE=static-ucrt64-serial-v1
+    HAM_MODE=static-ucrt64-serial-no-readline-v2
     echo "Reusing previous static Hamlib build."
 else
 step "Cloning/updating Hamlib"
@@ -1051,7 +1051,7 @@ fi
 HAM_COMMIT="$(git -C "$HAM_SRC" rev-parse HEAD)"
 HAM_STAMP="$HAM_PREFIX/.wsjtz-hamlib-source-commit"
 HAM_MODE_STAMP="$HAM_PREFIX/.wsjtz-hamlib-build-mode"
-HAM_MODE="static-ucrt64-serial-v1"
+HAM_MODE="static-ucrt64-serial-no-readline-v2"
 HAM_NEEDS_BUILD=1
 
 echo "Hamlib ref    : $HAMLIB_REF"
@@ -1101,12 +1101,25 @@ if [[ "$HAM_NEEDS_BUILD" == "1" ]]; then
     # This follows the long-standing WSJT-X Windows recipe: static Hamlib,
     # no C++ binding, and WinRadio disabled.  In particular, --disable-shared
     # avoids producing libhamlib-*.dll and its Windows version_dll.rc resource.
+    # CI run 51846590421 detected -ledit without Readline headers.
+    # Hamlib uses Readline only for optional rigctl/rotctl interactive input.
+    # Keep the full Hamlib build and USB backends; explicitly disable that option.
+    "$HAM_SRC/configure" --help > "$HAM_BUILD/configure-help.txt"
+    grep -Fq -- "--without-readline" "$HAM_BUILD/configure-help.txt" ||
+        die "Pinned Hamlib configure does not advertise --without-readline."
+
     "$HAM_SRC/configure" \
         --prefix="$HAM_PREFIX" \
         --disable-shared \
         --enable-static \
         --without-cxx-binding \
-        --disable-winradio
+        --without-readline \
+        --disable-winradio 2>&1 | tee "$HAM_BUILD/configure-output.txt"
+
+    # Confirm the option really took effect before spending time compiling.
+    grep -Eq "^[[:space:]]*With Readline support[[:space:]]+no[[:space:]]*$" "$HAM_BUILD/configure-output.txt" ||
+        die "Hamlib configure did not confirm disabled Readline support."
+    echo "Hamlib Readline disabled: verified."
 
     # Autotools/libtool can deadlock or leave orphaned shell processes on
     # Windows when highly parallel.  Hamlib is small relative to WSJT-Z, so
