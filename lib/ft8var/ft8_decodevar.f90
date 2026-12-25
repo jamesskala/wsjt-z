@@ -276,7 +276,7 @@ contains
           n3=16
 
           if(numthreads.eq.1) call timer('ft8bv   ',0)
-          call ft8bvar(newdat1,nQSOProgress,nfqso,nftx,napwid,lsubtract,npos,   &
+          call ft8bvar(newdat1,nQSOProgress,nfqso,nftx,napwid,lsubtract,logical(ldx_mode),npos,   &
                freqsub,tmpcqdec,tmpmyc,nagainfil,iaptype,f1,xdt,nbadcrc,        &
                lft8sdec,msg37,msg37_2,xsnr,stophint,nthr,lFreeText,ipass,       &
                lft8subpass,lspecial,lcqcand,ncqsignal,nmycsignal,npass,i3bit,   &
