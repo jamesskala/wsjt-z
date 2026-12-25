@@ -1,0 +1,46 @@
+PASS FT8 grid caller after logged QSO
+PASS FT4 report caller
+PASS prior logged DX still selected
+PASS already same TX
+PASS feature disabled
+PASS Hold Tx
+PASS Auto Call off
+PASS Auto CQ
+PASS pounce
+PASS special operation
+PASS FT2 excluded
+PASS QSO active
+PASS transmitting
+PASS PTT pending
+PASS tune
+PASS disk playback
+PASS manual double click
+PASS no logged QSO
+PASS same prior caller
+PASS different DX already selected
+PASS not addressed to us
+PASS wrong caller identity
+PASS non-standard message
+PASS TX decode
+PASS low confidence
+PASS terminal signoff
+PASS Roger report excluded
+PASS offset below range
+PASS offset above range
+PASS processMessage rejects
+PASS processMessage chooses wrong DX
+PASS RX mismatch
+PASS Hold engaged during processing
+PASS TX begins during processing
+TOTAL 34 policy cases passed
+
+Additional local verification:
+PASS Git forward application exact bytes
+PASS Git reverse application original bytes
+PASS UI XML checkbox unique and default unchecked
+PASS build Bash payload syntax (bash -n)
+PASS embedded patch byte-equivalent to standalone patch
+PASS V6 patch gate first application and repeat/idempotence
+PASS V6 patch gate rejects unknown modified source without overwrite
+PASS critical V5 build validation anchors retained
+NOT RUN Windows PowerShell parsing/execution; full Qt/MSYS2 build; runtime/radio tests
