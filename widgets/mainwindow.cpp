@@ -1825,6 +1825,7 @@ void MainWindow::writeSettings()
   m_settings->setValue ("bandHopperEnabled", ui->cb_bandHopper->isChecked());
   m_settings->setValue ("bandHopper", ui->pte_bandHopper->toPlainText());
   m_settings->setValue ("AutoCallPreferPSKSpotted", ui->cb_autoCallPreferPSKSpotted->isChecked());
+  m_settings->setValue ("AutoCallFollowCallerTxFreq", ui->cb_autoCallFollowCallerTxFreq->isChecked());
 
   m_settings->setValue ("AutoCallPriority", ui->cb_autoCallPriority->currentIndex());
 
@@ -2071,6 +2072,7 @@ void MainWindow::readSettings()
   ui->pb_BandChangeNow->setVisible(ui->cb_bandHopper->isChecked());
   ui->pte_bandHopper->setPlainText(m_settings->value("bandHopper", "").toString());
   ui->cb_autoCallPreferPSKSpotted->setChecked(m_settings->value("AutoCallPreferPSKSpotted", false).toBool());
+  ui->cb_autoCallFollowCallerTxFreq->setChecked(m_settings->value("AutoCallFollowCallerTxFreq", false).toBool());
   ui->cb_autoCallPriority->setCurrentIndex(m_settings->value ("AutoCallPriority", 0).toInt ());
   m_infoMessageShown = m_settings->value("infoMessageShown12-2024", false).toBool();
   ui->cb_ignoreCQTarget->setCurrentIndex(m_settings->value("ignoreCQTargetIndex", 0).toInt());
@@ -6444,6 +6446,53 @@ void MainWindow::auto_sequence (DecodedText const& message, unsigned start_toler
       return;
     }
 
+    // Opt-in: after a logged QSO, follow a new directed caller in Auto Call.
+    // Do not alter eligibility, Hold Tx, or the normal processMessage path.
+    auto const caller_base = normalized_base (hiscall);
+    auto const last_logged_base = normalized_base (m_lastCall);
+    auto const opening_exchange = message_words.value (4);
+    bool const follow_caller_tx =
+      ui->cb_autoCallFollowCallerTxFreq->isChecked ()
+      && ui->cbAutoCall->isChecked () && !ui->cbAutoCQ->isChecked ()
+      && !ui->cb_autoCallNext->isChecked () && !ui->cbHoldTxFreq->isChecked ()
+      && (m_mode == "FT8" || m_mode == "FT4") && SpecOp::NONE == m_specOp
+      && m_QSOProgress == CALLING && !m_transmitting && !m_tx_when_ready
+      && !m_tune && !m_diskData && !m_bDoubleClicked
+      && !last_logged_base.isEmpty () && !caller_base.isEmpty ()
+      && caller_base != last_logged_base && Radio::is_callsign (hiscall)
+      && (!have_selected_dx || selected_dx_base == last_logged_base)
+      && sender_is_me && target_base == caller_base && caller_base != m_baseCall
+      && message.isStandardMessage () && !message.isTX ()
+      && !message.isLowConfidence () && !terminal_signoff
+      && (opening_exchange.contains (grid_regexp)
+          || opening_exchange.contains (non_r_db_regexp))
+      && df >= ui->TxFreqSpinBox->minimum () && df <= ui->TxFreqSpinBox->maximum ()
+      && df >= ui->RxFreqSpinBox->minimum () && df <= ui->RxFreqSpinBox->maximum ();
+
+    auto process_automatic_response = [&] ()
+      {
+        processMessage (message);
+        // Only move TX after processMessage has accepted the caller and
+        // updated RX, but before the next transmit slot is armed by our caller.
+        if (follow_caller_tx
+            && (m_QSOProgress == REPORT || m_QSOProgress == ROGER_REPORT)
+            && normalized_base (ui->dxCallEntry->text ()) == caller_base
+            && ui->RxFreqSpinBox->value () == df
+            && ui->cbAutoCall->isChecked () && !ui->cbAutoCQ->isChecked ()
+            && !ui->cbHoldTxFreq->isChecked () && !m_transmitting
+            && !m_tx_when_ready && !m_tune)
+          {
+            auto const old_tx = ui->TxFreqSpinBox->value ();
+            if (old_tx != df)
+              {
+                ui->TxFreqSpinBox->setValue (df);
+                if (m_zdebug) log (QString ("AutoCallFollowCallerTxFreq: caller=%1 previousTX=%2 newTX=%3 RX=%4")
+                                  .arg (hiscall).arg (old_tx)
+                                  .arg (ui->TxFreqSpinBox->value ()).arg (ui->RxFreqSpinBox->value ()));
+              }
+          }
+      };
+
     // Z TODO: This is inccorect - fix !m_config.superFox() && (SpecOp::HOUND != m_specOp)
     bool const auto_qrm_guard_state = m_QSOProgress == CALLING
                       || m_QSOProgress == REPLYING
@@ -6532,7 +6581,7 @@ void MainWindow::auto_sequence (DecodedText const& message, unsigned start_toler
                             .arg(m_ntx));
           if (!m_transmitting || hiscall == m_hisCall || m_ntx == 6) {
             if (m_zdebug) log("Processing response");
-            processMessage (message);
+            process_automatic_response ();
           }
 
       }
@@ -6566,7 +6615,7 @@ void MainWindow::auto_sequence (DecodedText const& message, unsigned start_toler
         if (m_zdebug) log(": m_hiscall: " + m_hisCall);
         if (m_zdebug) log(": m_lastcall: " + m_lastCall);
 
-        processMessage (message);
+        process_automatic_response ();
         if (!ui->dxCallEntry->text().isEmpty()) auto_tx_mode(true);
     } else {
         if (m_zdebug) log("Not processing");
