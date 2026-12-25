@@ -1,0 +1,60 @@
+name: WSJT-Z Combined V6 Windows CI pilot
+# Runs ONLY on the dedicated integration pilot branch of Jimmy's fork.
+# A push event works without modifying the default branch for workflow_dispatch.
+on:
+  push:
+    branches:
+      - ci/combined-v6
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wsjtz-v6-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/ci/combined-v6'
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out complete reviewed source history
+        uses: actions/checkout@v6
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Provision MSYS2 MINGW64
+        uses: msys2/setup-msys2@v2
+        id: msys
+        with:
+          msystem: MINGW64
+          update: true
+          install: git
+      - name: Build V6, check binaries, run policy tests and create artifacts
+        env:
+          CI_MSYS2_ROOT: ${{ steps.msys.outputs.msys2-location }}
+          CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-ci-work
+          CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-ci-output
+        run: |
+          & "$env:GITHUB_WORKSPACE\source\qa\v6\ci\Invoke-V6-CI.ps1"
+      - name: Upload diagnostics even on build failure
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: v6-windows-diagnostics
+          path: |
+            ${{ runner.temp }}/wsjtz-v6-ci-work/build-combined-47141a2-v6-tailfollow.log
+            ${{ runner.temp }}/wsjtz-v6-ci-output/diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload successful candidate installer, sources and checksums
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: v6-windows-x64-candidate
+          path: ${{ runner.temp }}/wsjtz-v6-ci-output/deliverable/
+          if-no-files-found: error
+          retention-days: 14
