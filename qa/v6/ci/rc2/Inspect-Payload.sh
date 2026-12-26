@@ -58,8 +58,6 @@ for pkg in "${!owners[@]}"; do
     done < <(pacman -Qlq "$pkg")
     printf '%s\t%s\t%s\n' "$pkg" "$version" "$count" >> "$RC2_DIAG/package-notice-coverage.tsv"
 done
-# Record linker inputs for static/library license review (last link command only).
-for target in wsjtx jt9 rigctl-wsjtx; do
-    ninja -C "$WORK/build/wsjtz-combined-47141a2-v6-tailfollow" -t commands "$target" | tail -n 1 > "$RC2_DIAG/link-$target.txt" || echo "Unable to capture linker command: $target" >> "$RC2_DIAG/link-review-issues.txt"
-done
+# Record actual build commands and verify which executables were packaged.
+bash "$(cygpath -u "$WSJTZ_RC2_CI_DIR_WIN")/Collect-Link-Evidence.sh" "$WORK" "$stage" "$payload" "$RC2_DIAG"
 echo 'TLS package, stage and extracted installer verified; license/source audit remains OPEN.' > "$RC2_DIAG/TLS-RESULT.txt"
