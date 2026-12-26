@@ -84,7 +84,11 @@ CMAKE_ARGS+=("-DWSJTZ_RC2_SSL_DLL:FILEPATH=$RC2_SSL_WIN" "-DWSJTZ_RC2_CRYPTO_DLL
     if ($LASTEXITCODE -ne 0) { throw '7-Zip installer extraction failed.' }
     $env:WSJTZ_RC2_EXTRACT_WIN=$extract
     $env:WSJTZ_WORKSPACE_WIN=$work
-    Exec $bash @('--login','-c','bash "$(cygpath -u "$WSJTZ_RC2_CI_DIR_WIN")/Inspect-Payload.sh"')
+    # Pass the script as a single native argument, as the successful RC1 builder does.
+    # Windows PowerShell 5.1 strips embedded double quotes in bash -c command strings.
+    $inspect=Join-Path $PSScriptRoot 'Inspect-Payload.sh'
+    if (-not (Test-Path -LiteralPath $inspect -PathType Leaf)) { throw 'RC2 payload inspector missing.' }
+    Exec $bash @('--login',($inspect.Replace('\','/')))
     'RC2 TECHNICAL GATE PASSED: candidate built and extracted; TLS and 34 policy tests passed. License/source and operator QA remain OPEN. Installer not uploaded.' | Set-Content -LiteralPath (Join-Path $diag 'CI-RESULT.txt') -Encoding UTF8
 } catch {
     ("RC2 FAILED: "+$_.Exception.Message) | Set-Content -LiteralPath (Join-Path $diag 'CI-RESULT.txt') -Encoding UTF8
