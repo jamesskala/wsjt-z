@@ -1,7 +1,7 @@
 Gate	Status	Scope	RequiredEvidence
 G01	PASS_HISTORICAL	Prior RC2 technical CI	51940415108 success; 34 policy cases; link evidence; TLS tests; no retained installer
 G02	PASS_OPERATOR_LOG	MSYS2 local archive retention	32/32 Collect and Verify console log; exact lock; rehash on final build
-G03	PENDING_LOCAL_RETENTION	Project input replay and cache	Windows replay PASS 52016881961; local WSJT-Z merge/reconstructed app, Hamlib, OmniRig tar archives; SHA256SUMS; local Verify; final build capture
+G03	PASS_OPERATOR_LOG_MANIFEST_MATCH	Project input replay and cache	Windows replay PASS 52016881961; operator Collect and Verify passed; local and retained CI 1833-file manifest SHA256 b9c61c3d734d729ee0b870f79a17cd7a24d174fc867c2af7bea9e82ac67e265b identical (2026-12-26); assistant independently hashed retained CI evidence; local archives not directly accessed; final actual build capture remains G07
 G04	OPEN	Third-party license selection and notice coverage	File-specific terms; embedded content; NSIS art/plugin/LZMA; exact selected notices; GPL/LGPL/exception review
 G05	OPEN	Dataset terms and source inputs	ALLCALL7 and JPLEPH permissions/source evidence; USState FCC provenance/privacy; CTY and NASA acknowledgments; separate eclipse QA disposition
 G06	OPEN	Trademark and branding	Clarify inherited branding/icon/version/spot identifiers with maintainers or review distinct branding
