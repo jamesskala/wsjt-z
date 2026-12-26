@@ -55,6 +55,9 @@ rc2_preflight
 CMAKE_ARGS+=("-DWSJTZ_RC2_SSL_DLL:FILEPATH=$RC2_SSL_WIN" "-DWSJTZ_RC2_CRYPTO_DLL:FILEPATH=$RC2_CRYPTO_WIN")
 '@
     $recipe=ReplaceOnce $recipe $marker ($insert+"`n"+$marker)
+    # The rigctl utilities are built by Hamlib's Autotools/libtool, not Ninja.
+    # Preserve the real commands from the fresh serial Hamlib build for review.
+    $recipe=ReplaceOnce $recipe '    make -j"$HAMLIB_JOBS"' '    make V=1 -j"$HAMLIB_JOBS" 2>&1 | tee "$HAM_BUILD/verbose-build.log"'
     $builder=Join-Path $work 'Build-RC2-derived.ps1'
     [IO.File]::WriteAllText($builder,$recipe,(New-Object System.Text.UTF8Encoding($true)))
     Copy-Item -LiteralPath $builder -Destination $diag
@@ -89,7 +92,7 @@ CMAKE_ARGS+=("-DWSJTZ_RC2_SSL_DLL:FILEPATH=$RC2_SSL_WIN" "-DWSJTZ_RC2_CRYPTO_DLL
     $inspect=Join-Path $PSScriptRoot 'Inspect-Payload.sh'
     if (-not (Test-Path -LiteralPath $inspect -PathType Leaf)) { throw 'RC2 payload inspector missing.' }
     Exec $bash @('--login',($inspect.Replace('\','/')))
-    'RC2 TECHNICAL GATE PASSED: candidate built and extracted; TLS and 34 policy tests passed. License/source and operator QA remain OPEN. Installer not uploaded.' | Set-Content -LiteralPath (Join-Path $diag 'CI-RESULT.txt') -Encoding UTF8
+    'RC2 TECHNICAL GATE PASSED: candidate built and extracted; TLS, linker evidence and 34 policy tests passed. License/source and operator QA remain OPEN. Installer not uploaded.' | Set-Content -LiteralPath (Join-Path $diag 'CI-RESULT.txt') -Encoding UTF8
 } catch {
     ("RC2 FAILED: "+$_.Exception.Message) | Set-Content -LiteralPath (Join-Path $diag 'CI-RESULT.txt') -Encoding UTF8
     throw
