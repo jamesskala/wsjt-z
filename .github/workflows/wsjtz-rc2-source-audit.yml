@@ -1,0 +1,41 @@
+name: WSJT-Z RC2 source provenance audit (no build)
+on:
+  push:
+    branches:
+      - compliance/rc2-source-audit
+permissions:
+  contents: read
+concurrency:
+  group: wsjtz-rc2-source-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/compliance/rc2-source-audit'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact audit revision
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Provision MSYS2 public package verification tools
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          update: true
+          install: python bsdtar curl gnupg
+      - name: Verify exact package signatures and source-only recipes
+        shell: msys2 {0}
+        env:
+          AUDIT_OUTPUT_WIN: ${{ runner.temp }}/wsjtz-rc2-source-results
+        run: |
+          set -Eeuo pipefail
+          /usr/bin/python3 qa/v6/ci/rc2/licensing/Collect-MSYS2-SourceEvidence.py "$(cygpath -u "$AUDIT_OUTPUT_WIN")"
+      - name: Upload text diagnostics only (no source or binary archive)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc2-source-provenance-diagnostics
+          path: ${{ runner.temp }}/wsjtz-rc2-source-results/
+          if-no-files-found: warn
+          retention-days: 14
