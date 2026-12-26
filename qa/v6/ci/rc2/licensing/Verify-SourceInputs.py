@@ -86,7 +86,11 @@ def extract_source_outer(archive, dest, base):
         for m in t:
             p=safe_rel(m.name)
             if not p.parts or p.parts[0]!=base: raise RuntimeError("Unanticipated source archive root")
-            if m.isdir(): continue
+            # Empty refs/ and objects/info/ directories are required by Git
+            # even when the source archive stores all refs in packed-refs.
+            if m.isdir():
+                dest.joinpath(*p.parts).mkdir(parents=True,exist_ok=True)
+                continue
             if not m.isfile(): raise RuntimeError(f"Source archive contains unsupported nonregular member: {p}")
             if str(p) in seen: raise RuntimeError("Duplicate archive member: "+str(p))
             seen.add(str(p));count+=1;total+=m.size
@@ -413,12 +417,35 @@ def validate(lock,packages):
             assert len({r[k] for r in rows})==1
     return groups
 
+def test_packed_git_archive():
+    """Regression: archive a real packed bare repo with empty refs directories."""
+    with tempfile.TemporaryDirectory(prefix="rc2-packed-ref-fixture-") as t:
+        tmp=Path(t);work=tmp/"work";work.mkdir()
+        run(["git","init","-q",str(work)],env=GIT_ENV)
+        (work/"LICENSE").write_text("Synthetic notice for archive fixture.\n",encoding="utf-8")
+        run(["git","-C",str(work),"add","LICENSE"],env=GIT_ENV)
+        run(["git","-C",str(work),"-c","user.name=Fixture","-c","user.email=fixture@example.invalid","commit","-qm","fixture"],env=GIT_ENV)
+        pin=run(["git","-C",str(work),"rev-parse","HEAD"],env=GIT_ENV).strip()
+        root=tmp/"fixture";root.mkdir();bare=root/"repo.git"
+        # Local synthetic source only; do not clone downloaded source or run hooks.
+        run(["git","clone","-q","--bare",str(work),str(bare)],env=GIT_ENV)
+        run(["git","--git-dir="+str(bare),"pack-refs","--all","--prune"],env=GIT_ENV)
+        assert (bare/"packed-refs").is_file()
+        assert (bare/"refs").is_dir()
+        archive=tmp/"fixture.tar.gz"
+        with tarfile.open(archive,"w:gz") as tf:tf.add(root,arcname="fixture")
+        extracted,_=extract_source_outer(archive,tmp/"expanded","fixture")
+        assert (extracted/"repo.git"/"refs").is_dir(),"Empty Git refs directory lost in extraction"
+        out=tmp/"out";out.mkdir();a=Audit(out)
+        status,commit,tree,count=a.inspect_git("fixture",extracted/"repo.git","git+https://example.invalid/repo.git#commit="+pin,"1.0-1")
+        assert status=="VCS_PIN_RESOLVED" and commit==pin and count==1
+        print("PASS: archived bare Git packed-ref fixture, directory preservation and exact commit connectivity")
 def main():
     if len(sys.argv)!=2:raise SystemExit("Usage: Verify-SourceInputs.py OUTPUT | --validate-only")
     lock=read_tsv(LOCK);pkgs=read_tsv(HERE/"packages.tsv");groups=validate(lock,pkgs);packages={p["Package"]:p for p in pkgs}
     assert all(packages[r["Package"]]["Version"]==r["Version"] for r in lock)
     if sys.argv[1]=="--validate-only":
-        print("PASS: exact lock: 38 packages, 32 source bases, matching verified PKGBUILD hashes");return
+        print("PASS: exact lock: 38 packages, 32 source bases, matching verified PKGBUILD hashes");test_packed_git_archive();return
     if (os.environ.get("GITHUB_ACTIONS"),os.environ.get("GITHUB_REPOSITORY"),os.environ.get("GITHUB_REF")) != ("true","jamesskala/wsjt-z","refs/heads/compliance/rc2-source-collection"):
         raise SystemExit("Hosted read-only source collector branch only")
     out=Path(sys.argv[1]).resolve();out.mkdir(parents=True,exist_ok=True)
