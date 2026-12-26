@@ -1,0 +1,96 @@
+name: WSJT-Z RC2 private operator build
+# Template lives OUTSIDE .github/workflows in public source fork.
+# Install only under .github/workflows in jamesskala/wsjt-z-private-builds.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Validate controller or compile candidate
+        type: choice
+        options: [Validate, Build]
+        default: Validate
+        required: true
+      confirm_build:
+        description: I approve private Windows build and its Actions usage
+        type: boolean
+        default: false
+      allow_dependency_drift:
+        description: I have reviewed and accept changed historical package versions
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: private-rc2-operator
+  cancel-in-progress: false
+jobs:
+  private-rc2:
+    if: >-
+      github.repository == 'jamesskala/wsjt-z-private-builds' &&
+      github.event.repository.private == true &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.mode == 'Validate' || (inputs.mode == 'Build' && inputs.confirm_build))
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: powershell
+    env:
+      CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-rc2-work
+      CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics
+      CI_PRIVATE_CANDIDATE: ${{ runner.temp }}/wsjtz-v6-rc2-private-candidate
+    steps:
+      - name: Checkout private controller
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, successful RC2 run
+        with:
+          path: controller
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Checkout exact reviewed public source history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: jamesskala/wsjt-z
+          ref: f0f564a05efd04b0aa5c0711d819874aa6a34fd8
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate controller and recipe on Windows (no compilation)
+        if: inputs.mode == 'Validate'
+        run: |
+          & "$env:GITHUB_WORKSPACE\controller\Invoke-RC2-Private.ps1" -Mode Validate
+      - name: Provision isolated hosted MSYS2 UCRT64
+        if: inputs.mode == 'Build'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2, successful RC2 run
+        id: msys
+        with:
+          msystem: UCRT64
+          update: true
+          install: git
+      - name: Build and verify actual private candidate
+        if: inputs.mode == 'Build'
+        env:
+          CI_MSYS2_ROOT: ${{ steps.msys.outputs.msys2-location }}
+          ALLOW_DEPENDENCY_DRIFT: ${{ inputs.allow_dependency_drift }}
+        run: |
+          $allowDrift = $env:ALLOW_DEPENDENCY_DRIFT -eq 'true'
+          & "$env:GITHUB_WORKSPACE\controller\Invoke-RC2-Private.ps1" -Mode Build -AllowDependencyVersionDrift:$allowDrift
+      - name: Retain private QA diagnostics (even on failure)
+        if: always() && github.repository == 'jamesskala/wsjt-z-private-builds' && github.event.repository.private == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, successful RC2 run
+        with:
+          name: rc2-private-qa-diagnostics
+          path: |
+            ${{ env.CI_OUTPUT }}/
+            ${{ env.CI_WORKSPACE }}/build-combined-47141a2-v6-tailfollow.log
+            ${{ env.CI_WORKSPACE }}/rc2-dependency-drift.tsv
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Retain verified installer and exact source (private repository only)
+        if: success() && inputs.mode == 'Build' && inputs.confirm_build && github.repository == 'jamesskala/wsjt-z-private-builds' && github.event.repository.private == true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rc2-private-test-candidate
+          path: ${{ env.CI_PRIVATE_CANDIDATE }}/
+          if-no-files-found: error
+          retention-days: 7
