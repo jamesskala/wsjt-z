@@ -1,0 +1,37 @@
+name: WSJT-Z RC2 targeted licensing evidence review
+on:
+  push:
+    branches:
+      - compliance/rc2-source-review
+permissions:
+  contents: read
+concurrency:
+  group: wsjtz-rc2-source-review
+  cancel-in-progress: false
+jobs:
+  flagged-input-review:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/compliance/rc2-source-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Check out pinned compliance history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Provision read-only archive and document review tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends zstd lzip poppler-utils
+      - name: Validate deterministic checksum fixture
+        run: python3 qa/v6/ci/rc2/licensing/Review-FlaggedInputs.py --validate-only
+      - name: Inspect exact locked sources and notice formats
+        run: python3 qa/v6/ci/rc2/licensing/Review-FlaggedInputs.py "$RUNNER_TEMP/rc2-flagged-review"
+      - name: Upload review evidence only (no installer, datasets, or full source archives)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc2-flagged-input-review
+          path: ${{ runner.temp }}/rc2-flagged-review/
+          if-no-files-found: warn
+          retention-days: 14
