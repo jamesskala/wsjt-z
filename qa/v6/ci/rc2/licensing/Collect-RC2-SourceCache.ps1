@@ -62,7 +62,7 @@ $plan = @(
 )
 Assert (@($plan.FileName | Sort-Object -Unique).Count -eq 32) 'Source archive file names are not unique.'
 Assert (@($plan.SHA256 | Sort-Object -Unique).Count -eq 32) 'Source archive hashes are not unique.'
-Write-Host "RC2 exact source cache — $Mode"
+Write-Host "RC2 exact source cache - $Mode"
 Write-Host "Lock SHA256: $expectedLockHash"
 Write-Host "Destination: $Target"
 $plan | Select-Object PackageBase,Version,FileName | Format-Table -AutoSize
