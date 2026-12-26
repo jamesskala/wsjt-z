@@ -1,0 +1,32 @@
+name: WSJT-Z RC2 source cache script validation
+on:
+  push:
+    branches:
+      - compliance/rc2-license-register
+permissions:
+  contents: read
+jobs:
+  verify-sourcecache-plan:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/compliance/rc2-license-register'
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: PowerShell 5.1 parser, plan and negative verification
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $env:GITHUB_WORKSPACE 'qa/v6/ci/rc2/licensing/Collect-RC2-SourceCache.ps1'
+          $parseErrors = $null
+          $tokens = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -ne 0) { throw ($parseErrors | Out-String) }
+          $dest = Join-Path $env:RUNNER_TEMP ('source-cache-test-' + [Guid]::NewGuid().ToString('N'))
+          & $script -Mode Plan -Destination $dest
+          if (Test-Path -LiteralPath $dest) { throw 'Plan created a directory' }
+          $rejected = $false
+          try { & $script -Mode Verify -Destination $dest } catch { $rejected = $true }
+          if (-not $rejected -or (Test-Path -LiteralPath $dest)) { throw 'Missing cache was not safely rejected' }
+          Write-Host 'PASS: parser and exact lock Plan; Verify rejects missing cache; no downloads or writes.'
