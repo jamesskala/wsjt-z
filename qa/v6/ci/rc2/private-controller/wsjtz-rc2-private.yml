@@ -36,10 +36,6 @@ jobs:
     defaults:
       run:
         shell: powershell
-    env:
-      CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-rc2-work
-      CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics
-      CI_PRIVATE_CANDIDATE: ${{ runner.temp }}/wsjtz-v6-rc2-private-candidate
     steps:
       - name: Checkout private controller
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, successful RC2 run
@@ -57,6 +53,9 @@ jobs:
           persist-credentials: false
       - name: Validate controller and recipe on Windows (no compilation)
         if: inputs.mode == 'Validate'
+        env:
+          CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-rc2-work
+          CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics
         run: |
           & "$env:GITHUB_WORKSPACE\controller\Invoke-RC2-Private.ps1" -Mode Validate
       - name: Provision isolated hosted MSYS2 UCRT64
@@ -70,6 +69,9 @@ jobs:
       - name: Build and verify actual private candidate
         if: inputs.mode == 'Build'
         env:
+          CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-rc2-work
+          CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics
+          CI_PRIVATE_CANDIDATE: ${{ runner.temp }}/wsjtz-v6-rc2-private-candidate
           CI_MSYS2_ROOT: ${{ steps.msys.outputs.msys2-location }}
           ALLOW_DEPENDENCY_DRIFT: ${{ inputs.allow_dependency_drift }}
         run: |
@@ -81,9 +83,9 @@ jobs:
         with:
           name: rc2-private-qa-diagnostics
           path: |
-            ${{ env.CI_OUTPUT }}/
-            ${{ env.CI_WORKSPACE }}/build-combined-47141a2-v6-tailfollow.log
-            ${{ env.CI_WORKSPACE }}/rc2-dependency-drift.tsv
+            ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics/
+            ${{ runner.temp }}/wsjtz-v6-rc2-work/build-combined-47141a2-v6-tailfollow.log
+            ${{ runner.temp }}/wsjtz-v6-rc2-work/rc2-dependency-drift.tsv
           if-no-files-found: warn
           retention-days: 7
       - name: Retain verified installer and exact source (private repository only)
@@ -91,6 +93,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: rc2-private-test-candidate
-          path: ${{ env.CI_PRIVATE_CANDIDATE }}/
+          path: ${{ runner.temp }}/wsjtz-v6-rc2-private-candidate/
           if-no-files-found: error
           retention-days: 7
