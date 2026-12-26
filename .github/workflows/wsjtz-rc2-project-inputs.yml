@@ -1,0 +1,59 @@
+name: RC2 project source retention validation (no build)
+on:
+  push:
+    branches: [compliance/rc2-final-preparation]
+    paths:
+      - 'qa/v6/ci/rc2/licensing/final-preparation/Retain-RC2-ProjectInputs.sh'
+      - '.github/workflows/wsjtz-rc2-project-inputs.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/compliance/rc2-final-preparation'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify plan and fail closed for missing input
+        run: |
+          set -euo pipefail
+          script=source/qa/v6/ci/rc2/licensing/final-preparation/Retain-RC2-ProjectInputs.sh
+          bash -n "$script"
+          bash "$script" --plan
+          target="$(cygpath -u "$RUNNER_TEMP")/rc2-project-inputs"
+          [[ ! -e "$target" ]]
+          if bash "$script" --verify "$target"; then echo 'ERROR: accepted missing cache'; exit 1; fi
+          echo 'Missing cache rejected as expected'
+      - name: Reconstruct and verify pinned project inputs (source only)
+        run: |
+          set -euo pipefail
+          script=source/qa/v6/ci/rc2/licensing/final-preparation/Retain-RC2-ProjectInputs.sh
+          target="$(cygpath -u "$RUNNER_TEMP")/rc2-project-inputs"
+          bash "$script" --collect source "$target"
+          bash "$script" --verify "$target"
+          if bash "$script" --collect source "$target"; then echo 'ERROR: overwrote existing cache'; exit 1; fi
+          echo 'Existing cache protected as expected'
+          # Mutate only a text file in the ephemeral test cache, then restore it.
+          cp "$target/application-source-differences.txt" "$target/../rc2-diff-backup.txt"
+          echo tampered >> "$target/application-source-differences.txt"
+          if bash "$script" --verify "$target"; then echo 'ERROR: accepted corrupted cache'; exit 1; fi
+          mv "$target/../rc2-diff-backup.txt" "$target/application-source-differences.txt"
+          bash "$script" --verify "$target"
+          echo 'Modified evidence rejected as expected; restored cache verified'
+          # Only text hashes, diff file names and pins; never upload full source or data.
+          mkdir -p "$(cygpath -u "$RUNNER_TEMP")/rc2-project-inputs-evidence"
+          cp "$target/PROJECT-INPUTS.tsv" "$target/SHA256SUMS.txt" "$target/application-source-files.sha256" "$target/application-source-differences.txt" "$(cygpath -u "$RUNNER_TEMP")/rc2-project-inputs-evidence/"
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: rc2-project-inputs-replay-evidence
+          path: ${{ runner.temp }}/rc2-project-inputs-evidence/
+          if-no-files-found: error
+          retention-days: 14
