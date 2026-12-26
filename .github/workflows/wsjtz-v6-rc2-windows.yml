@@ -1,0 +1,49 @@
+name: WSJT-Z Combined V6 RC2 TLS and compliance pilot
+on:
+  push:
+    branches:
+      - ci/combined-v6-rc2
+permissions:
+  contents: read
+concurrency:
+  group: wsjtz-v6-rc2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/ci/combined-v6-rc2'
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Checkout exact reviewed history
+        uses: actions/checkout@v6
+        with:
+          path: source
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Provision MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        id: msys
+        with:
+          msystem: UCRT64
+          update: true
+          install: git
+      - name: Preflight TLS, build RC2, verify actual installer and collect license evidence
+        env:
+          CI_MSYS2_ROOT: ${{ steps.msys.outputs.msys2-location }}
+          CI_WORKSPACE: ${{ runner.temp }}/wsjtz-v6-rc2-work
+          CI_OUTPUT: ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics
+        run: |
+          & "$env:GITHUB_WORKSPACE\source\qa\v6\ci\rc2\Invoke-RC2-CI.ps1"
+      - name: Upload diagnostics only (release hold)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: v6-rc2-windows-ucrt64-diagnostics
+          path: |
+            ${{ runner.temp }}/wsjtz-v6-rc2-work/build-combined-47141a2-v6-tailfollow.log
+            ${{ runner.temp }}/wsjtz-v6-rc2-diagnostics/
+          if-no-files-found: warn
+          retention-days: 14
