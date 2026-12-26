@@ -1,0 +1,11 @@
+Gate	Status	Scope	RequiredEvidence
+G01	PASS_HISTORICAL	Prior RC2 technical CI	51940415108 success; 34 policy cases; link evidence; TLS tests; no retained installer
+G02	PASS_OPERATOR_LOG	MSYS2 local archive retention	32/32 Collect and Verify console log; exact lock; rehash on final build
+G03	PENDING_LOCAL_RETENTION	Project input replay and cache	Windows replay PASS 52016881961; local WSJT-Z merge/reconstructed app, Hamlib, OmniRig tar archives; SHA256SUMS; local Verify; final build capture
+G04	OPEN	Third-party license selection and notice coverage	File-specific terms; embedded content; NSIS art/plugin/LZMA; exact selected notices; GPL/LGPL/exception review
+G05	OPEN	Dataset terms and source inputs	ALLCALL7 and JPLEPH permissions/source evidence; USState FCC provenance/privacy; CTY and NASA acknowledgments; separate eclipse QA disposition
+G06	OPEN	Trademark and branding	Clarify inherited branding/icon/version/spot identifiers with maintainers or review distinct branding
+G07	OPEN	Exact final toolchain, source and relink path	Frozen exact package binary/signature inputs; documented actual full source capture/build/relink plan; qualified review
+G08	BLOCKED	Private final RC2 build	G03-G07 resolved for candidate; explicit build authorization and verified run with retained installer and sources
+G09	HOLD	Final runtime and installer QA	Build and extraction verification; isolated operator FT8/FT4/TailFollow/HoldTX/TCI/logging/rig/TLS/upgrade/clean/soak results
+G10	HOLD	Public release	Final license and source availability review, QA acceptance, operator separate approval
