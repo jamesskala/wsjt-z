@@ -1,0 +1,35 @@
+name: WSJT-Z RC2 inherited dataset origin evidence
+on:
+  push:
+    branches:
+      - compliance/rc2-dataset-review
+permissions:
+  contents: read
+concurrency:
+  group: wsjtz-rc2-dataset-review
+  cancel-in-progress: false
+jobs:
+  dataset-origin-review:
+    if: github.repository == 'jamesskala/wsjt-z' && github.ref == 'refs/heads/compliance/rc2-dataset-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - name: Check out reviewed source history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate synthetic comparison fixtures
+        run: python3 qa/v6/ci/rc2/licensing/Review-DatasetOrigins.py --validate-only
+      - name: Compare exact inherited data and producer evidence
+        run: python3 qa/v6/ci/rc2/licensing/Review-DatasetOrigins.py "$RUNNER_TEMP/rc2-dataset-review"
+      - name: Retain evidence only even on unresolved external sources
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rc2-dataset-origin-review
+          path: ${{ runner.temp }}/rc2-dataset-review/
+          if-no-files-found: warn
+          retention-days: 14
